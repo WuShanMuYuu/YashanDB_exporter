@@ -1,0 +1,38 @@
+[Unit]
+Description=YashanDB Prometheus Exporter
+Documentation=https://github.com/yashan-technologies/yashandb_exporter
+After=network.target
+
+[Service]
+Type=simple
+User=yashandb_exporter
+Group=yashandb_exporter
+
+# Environment variables
+Environment="DATA_SOURCE_NAME=sys/password@localhost:1688"
+Environment="DEFAULT_METRICS=/etc/yashandb_exporter/default-metrics.toml"
+Environment="CUSTOM_METRICS=/etc/yashandb_exporter/custom-metrics.toml"
+
+# Executable path
+ExecStart=/usr/local/bin/yashandb_exporter \
+    --default.metrics "${DEFAULT_METRICS}" \
+    --custom.metrics "${CUSTOM_METRICS}" \
+    --web.listen-address 0.0.0.0:9162 \
+    --log.level info
+
+# Restart policy
+Restart=always
+RestartSec=5
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/etc/yashandb_exporter
+
+# Resource limits
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

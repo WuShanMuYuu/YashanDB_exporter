@@ -1,0 +1,136 @@
+# YashanDB DBA 标准监控指标配置 v1.0.0
+# 适用: YashanDB 23.x
+# 描述: 包含DBA日常监控核心指标
+
+# ============================================================
+# 一、实例状态监控
+# ============================================================
+
+[[metric]]
+context = "up"
+metricsdesc = { value = "数据库是否在线 (1=在线, 0=离线)" }
+request = "SELECT 1 as value FROM dual"
+
+[[metric]]
+context = "database"
+labels = [ "name", "log_mode", "open_mode", "platform", "status" ]
+metricsdesc = { value = "数据库基本信息" }
+request = "SELECT database_name as name, log_mode, open_mode, platform_name as platform, status, 1 as value FROM v$database"
+
+[[metric]]
+context = "instance"
+labels = [ "instance_name", "host_name", "version", "status", "database_status" ]
+metricsdesc = { value = "实例状态信息" }
+request = "SELECT instance_name, host_name, version, status, database_status, 1 as value FROM v$instance"
+
+# ============================================================
+# 二、会话与进程监控
+# ============================================================
+
+[[metric]]
+context = "session_count"
+labels = [ "status", "type" ]
+metricsdesc = { count = "会话数量" }
+request = "SELECT status, type, COUNT(*) as count FROM v$session WHERE username IS NOT NULL GROUP BY status, type"
+
+[[metric]]
+context = "session_user"
+labels = [ "username" ]
+metricsdesc = { count = "用户连接数" }
+request = "SELECT username, COUNT(*) as count FROM v$session WHERE username IS NOT NULL GROUP BY username"
+ignorezeroresult = true
+
+[[metric]]
+context = "process"
+metricsdesc = { count = "进程总数" }
+request = "SELECT COUNT(*) as count FROM v$process"
+
+[[metric]]
+context = "active_session"
+labels = [ "username", "wait_class" ]
+metricsdesc = { count = "活跃会话数" }
+request = "SELECT username, NVL(wait_class, 'CPU') as wait_class, COUNT(*) as count FROM v$session WHERE status = 'ACTIVE' AND username IS NOT NULL GROUP BY username, wait_class"
+ignorezeroresult = true
+
+# ============================================================
+# 三、SQL性能监控（含慢SQL）
+# ============================================================
+
+[[metric]]
+context = "slow_sql"
+labels = [ "sql_id" ]
+metricsdesc = { elapsed_sec = "执行时间(秒)", cpu_sec = "CPU时间(秒)", executions = "执行次数", buffer_gets = "逻辑读", disk_reads = "物理读", rows_processed = "处理行数" }
+metricstype = { elapsed_sec = "gauge", cpu_sec = "gauge", executions = "counter", buffer_gets = "counter", disk_reads = "counter", rows_processed = "counter" }
+sql_fingerprint = true
+request = "SELECT sql_id, ROUND(elapsed_time / 1000000, 2) as elapsed_sec, ROUND(cpu_time / 1000000, 2) as cpu_sec, executions, buffer_gets, disk_reads, rows_processed FROM v$sql WHERE elapsed_time / 1000000 > 1 AND executions > 0 ORDER BY elapsed_time DESC FETCH FIRST 20 ROWS ONLY"
+ignorezeroresult = true
+
+[[metric]]
+context = "high_freq_sql"
+labels = [ "sql_id" ]
+metricsdesc = { executions = "执行次数", avg_buffer_gets = "平均逻辑读", total_elapsed_sec = "总执行时间(秒)" }
+metricstype = { executions = "counter", avg_buffer_gets = "gauge", total_elapsed_sec = "counter" }
+request = "SELECT sql_id, executions, ROUND(buffer_gets / DECODE(executions, 0, 1, executions), 2) as avg_buffer_gets, ROUND(elapsed_time / 1000000, 2) as total_elapsed_sec FROM v$sql WHERE executions > 100 ORDER BY executions DESC FETCH FIRST 20 ROWS ONLY"
+ignorezeroresult = true
+
+[[metric]]
+context = "sql_count"
+metricsdesc = { count = "SQL缓存数量" }
+request = "SELECT COUNT(*) as count FROM v$sql"
+
+# ============================================================
+# 四、系统资源统计
+# ============================================================
+
+[[metric]]
+context = "sysstat"
+labels = [ "stat_name" ]
+metricsdesc = { value = "系统统计值" }
+fieldtoappend = "stat_name"
+request = "SELECT name as stat_name, value FROM v$sysstat WHERE name IN ('COMMITS', 'ROLLBACKS', 'DISK READS', 'DISK WRITES', 'DISK READ TIME', 'DISK WRITE TIME')"
+
+# ============================================================
+# 五、表空间监控
+# ============================================================
+
+[[metric]]
+context = "tablespace_info"
+labels = [ "name", "contents", "status" ]
+metricsdesc = { count = "表空间数量" }
+request = "SELECT name, contents, status, COUNT(*) as count FROM v$tablespace GROUP BY name, contents, status"
+
+# ============================================================
+# 六、数据文件监控
+# ============================================================
+
+[[metric]]
+context = "datafile_count"
+metricsdesc = { count = "数据文件数量", total_mb = "总大小(MB)" }
+request = "SELECT COUNT(*) as count, ROUND(SUM(bytes)/1024/1024, 2) as total_mb FROM v$datafile"
+
+# ============================================================
+# 七、锁监控
+# ============================================================
+
+[[metric]]
+context = "lock"
+labels = [ "lmode", "request" ]
+metricsdesc = { count = "锁数量" }
+request = "SELECT lmode, request, COUNT(*) as count FROM v$lock GROUP BY lmode, request"
+ignorezeroresult = true
+
+[[metric]]
+context = "lock_wait"
+metricsdesc = { count = "锁等待数量" }
+request = "SELECT COUNT(*) as count FROM v$lock WHERE request IS NOT NULL AND request != 'NONE'"
+
+# ============================================================
+# 八、等待事件监控
+# ============================================================
+
+[[metric]]
+context = "session_wait"
+labels = [ "wait_event", "wait_class" ]
+metricsdesc = { count = "等待会话数" }
+request = "SELECT wait_event, wait_class, COUNT(*) as count FROM v$session WHERE wait_event IS NOT NULL AND username IS NOT NULL GROUP BY wait_event, wait_class"
+ignorezeroresult = true

@@ -1,0 +1,84 @@
+# Custom Metrics Example for YashanDB (YAML format)
+# This file demonstrates how to define custom metrics using YAML
+
+metrics:
+  # Example 1: Database growth tracking
+  - context: "database_growth"
+    labels: ["tablespace_name"]
+    metricsdesc:
+      total_bytes: "Total bytes allocated to tablespace"
+      used_bytes: "Bytes used in tablespace"
+      free_bytes: "Free bytes in tablespace"
+    request: |
+      SELECT 
+        tablespace_name,
+        tablespace_size * block_size as total_bytes,
+        used_space * block_size as used_bytes,
+        (tablespace_size - used_space) * block_size as free_bytes
+      FROM dba_tablespace_usage_metrics
+
+  # Example 2: User connection count
+  - context: "user_connections"
+    labels: ["username", "status"]
+    metricsdesc:
+      count: "Number of connections by user and status"
+    request: |
+      SELECT 
+        username,
+        status,
+        COUNT(*) as count
+      FROM v$session
+      WHERE username IS NOT NULL
+      GROUP BY username, status
+
+  # Example 3: Redo log switch frequency
+  - context: "redo_log_switches"
+    labels: ["to_char"]
+    metricsdesc:
+      switch_count: "Number of redo log switches per hour"
+    request: |
+      SELECT 
+        TO_CHAR(first_time, 'YYYY-MM-DD HH24') as to_char,
+        COUNT(*) as switch_count
+      FROM v$log_history
+      WHERE first_time > SYSDATE - 1
+      GROUP BY TO_CHAR(first_time, 'YYYY-MM-DD HH24')
+      ORDER BY to_char
+
+  # Example 4: Buffer cache hit ratio
+  - context: "buffer_cache"
+    metricsdesc:
+      physical_reads: "Number of physical reads"
+      db_block_gets: "Number of db block gets"
+      consistent_gets: "Number of consistent gets"
+      hit_ratio: "Buffer cache hit ratio percentage"
+    request: |
+      SELECT 
+        physical_reads,
+        db_block_gets,
+        consistent_gets,
+        ROUND(100 * (1 - physical_reads / (db_block_gets + consistent_gets)), 2) as hit_ratio
+      FROM v$buffer_pool_statistics
+      WHERE name = 'DEFAULT'
+
+  # Example 5: High CPU consuming SQL
+  - context: "high_cpu_sql"
+    labels: ["sql_id"]
+    metricsdesc:
+      cpu_time_ms: "CPU time in milliseconds"
+      executions: "Number of executions"
+      elapsed_time_ms: "Elapsed time in milliseconds"
+    metricstype:
+      cpu_time_ms: counter
+      executions: counter
+      elapsed_time_ms: counter
+    request: |
+      SELECT 
+        sql_id,
+        ROUND(cpu_time / 1000, 2) as cpu_time_ms,
+        executions,
+        ROUND(elapsed_time / 1000, 2) as elapsed_time_ms
+      FROM v$sql
+      WHERE cpu_time > 0
+      ORDER BY cpu_time DESC
+      FETCH FIRST 20 ROWS ONLY

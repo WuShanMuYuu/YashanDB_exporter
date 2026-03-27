@@ -1,0 +1,113 @@
+# Custom Metrics Example for YashanDB
+# This file demonstrates how to define custom metrics for YashanDB monitoring
+
+# Example 1: Top tables by size
+[[metric]]
+context = "top_tables"
+labels = [ "owner", "table_name" ]
+metricsdesc = { 
+    size_bytes = "Table size in bytes",
+    row_count = "Approximate number of rows"
+}
+request = '''
+SELECT 
+    s.owner,
+    s.segment_name as table_name,
+    s.bytes as size_bytes,
+    t.num_rows as row_count
+FROM dba_segments s
+LEFT JOIN dba_tables t ON s.owner = t.owner AND s.segment_name = t.table_name
+WHERE s.segment_type = 'TABLE'
+  AND s.owner NOT IN ('SYS', 'SYSTEM', 'SYSAUX')
+ORDER BY s.bytes DESC
+FETCH FIRST 100 ROWS ONLY
+'''
+
+# Example 2: Index usage statistics
+[[metric]]
+context = "index_stats"
+labels = [ "owner", "index_name", "table_name" ]
+metricsdesc = { 
+    distinct_keys = "Number of distinct keys",
+    num_rows = "Number of rows in index"
+}
+request = '''
+SELECT 
+    owner,
+    index_name,
+    table_name,
+    distinct_keys,
+    num_rows
+FROM dba_indexes
+WHERE owner NOT IN ('SYS', 'SYSTEM', 'SYSAUX')
+'''
+
+# Example 3: Active long-running transactions
+[[metric]]
+context = "long_transactions"
+labels = [ "username", "sid", "serial" ]
+metricsdesc = { 
+    duration_seconds = "Transaction duration in seconds",
+    used_undo_blocks = "Number of undo blocks used"
+}
+request = '''
+SELECT 
+    s.username,
+    s.sid,
+    s.serial# as serial,
+    ROUND((SYSDATE - t.start_time) * 86400) as duration_seconds,
+    t.used_ublk as used_undo_blocks
+FROM v$transaction t
+JOIN v$session s ON t.ses_addr = s.saddr
+WHERE (SYSDATE - t.start_time) * 86400 > 60
+'''
+
+# Example 4: Lock contention
+[[metric]]
+context = "lock_contention"
+labels = [ "blocking_sid", "waiting_sid", "lock_type", "mode_held", "mode_requested" ]
+metricsdesc = { 
+    count = "Number of blocked sessions"
+}
+request = '''
+SELECT 
+    l1.sid as blocking_sid,
+    l2.sid as waiting_sid,
+    l1.type as lock_type,
+    l1.lmode as mode_held,
+    l2.request as mode_requested,
+    COUNT(*) as count
+FROM v$lock l1
+JOIN v$lock l2 ON l1.id1 = l2.id1 AND l1.id2 = l2.id2
+WHERE l1.block = 1 AND l2.request > 0
+GROUP BY l1.sid, l2.sid, l1.type, l1.lmode, l2.request
+'''
+
+# Example 5: SQL fingerprint for slow queries (using sql_fingerprint feature)
+[[metric]]
+context = "slow_query_fingerprints"
+metricsdesc = { 
+    executions = "Number of executions",
+    avg_elapsed_ms = "Average elapsed time in milliseconds",
+    total_elapsed_ms = "Total elapsed time in milliseconds"
+}
+metricsType = { 
+    executions = "counter",
+    avg_elapsed_ms = "gauge",
+    total_elapsed_ms = "counter"
+}
+sql_fingerprint = true
+ignorezeroresult = true
+request = '''
+SELECT 
+    sql_text,
+    executions,
+    ROUND(elapsed_time / executions / 1000, 2) as avg_elapsed_ms,
+    ROUND(elapsed_time / 1000, 2) as total_elapsed_ms
+FROM v$sql
+WHERE executions > 0
+  AND elapsed_time / executions > 100000
+  AND sql_text NOT LIKE '%v$sql%'
+ORDER BY avg_elapsed_ms DESC
+FETCH FIRST 50 ROWS ONLY
+'''

@@ -1,0 +1,62 @@
+# 编译输出
+*.exe
+*.dll
+*.so
+*.dylib
+
+# 测试文件
+*.test
+*.out
+
+# 依赖目录
+vendor/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 日志文件
+*.log
+nohup.out
+
+# 临时文件
+/tmp/
+*.tmp
+*.pid
+
+# 以下根据提交规则排除
+# 排除其他markdown文档（README.md除外）
+ARCHITECTURE.md
+BUILD_DEPLOY.md
+FEATURES_SUMMARY.md
+MULTI_TARGET_GUIDE.md
+SQL_FINGERPRINT_README.md
+WEBUI_GUIDE.md
+
+# 排除.sh脚本（start.sh除外）
+restart.sh
+run_port_9166.sh
+status.sh
+stop.sh
+stop_port_9166.sh
+
+# 排除grafana-dashboard.json
+grafana-dashboard.json
+
+# 其他不需要提交的文件
+targets.json
+AGENTS.md
+sql-fingerprint-metrics.toml
+operating-principles.md
+
+# 编译后的二进制文件（根据要求不提交）
+yashandb_exporter
+yashandb_exporter.exe
+*.exe

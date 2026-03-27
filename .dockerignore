@@ -1,0 +1,43 @@
+# Binaries
+yashandb_exporter
+*.exe
+
+# Test files
+*.test
+*test*
+
+# Output of the go coverage tool
+*.out
+test-coverage.out
+
+# Build output
+dist/
+build/
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation (keep minimal docs in image)
+*.md
+!README.md
+
+# Config backups
+*.backup
+
+# Local env files
+.env
+.env.local
+
+# Log files
+*.log
